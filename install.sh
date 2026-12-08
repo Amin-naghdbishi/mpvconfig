@@ -352,7 +352,13 @@ MPV_VER_NUM="$(printf '%s\n' "${MPV_VER_LINE}" | sed -n 's/.*mpv \([0-9]\+\.[0-9
 ok "MPV detected: ${MPV_VER_LINE}"
 
 # Check Lua scripting support (required for youtube_player and thumbfast)
-if ! mpv --list-options 2>/dev/null | grep -qiE 'load-scripts|lua'; then
+HAS_LUA=0
+if mpv --list-options 2>/dev/null | grep -qiE -- '--(load-scripts|scripts?|script-opts|osc)'; then
+    HAS_LUA=1
+elif command -v ldd >/dev/null 2>&1 && ldd "$(command -v mpv)" 2>/dev/null | grep -qi lua; then
+    HAS_LUA=1
+fi
+if [[ "${HAS_LUA}" -ne 1 ]]; then
     err "This build of mpv does not appear to include Lua scripting support."
     err "Install a standard distribution build of mpv with Lua/LuaJIT enabled."
     exit 1
