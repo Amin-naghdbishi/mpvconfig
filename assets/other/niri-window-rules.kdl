@@ -1,0 +1,11 @@
+// Optional niri compositor window rules for Picture-in-Picture & clean MPV playback
+// Add to ~/.config/niri/config.kdl if you want floating borderless PiP styling.
+
+window-rule {
+    match app-id=r#"^mpv$"#
+    open-floating false
+}
+
+// Tip: When Picture-in-Picture is toggled in MPV (Shift+I or PiP icon),
+// you can toggle floating in niri with your niri float-window keybind (e.g. Mod+V)
+// to place the compact borderless player anywhere on screen.

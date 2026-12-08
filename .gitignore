@@ -1,0 +1,10 @@
+# Generated archives & temporary files
+*.zip
+*.tar.gz
+*.tmp
+*.bgra
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+.idea/

@@ -1,0 +1,21 @@
+Apache License 2.0 Notice — Material Design Icons & Roboto Font
+
+1. Material Design Icons (Apache License 2.0)
+   The UI icon vector geometry in mpv/scripts/youtube_player/lib/icons.lua and
+   assets/icons/ is based on Google Material Design Icons:
+   https://github.com/google/material-design-icons
+
+2. Roboto Fonts (Apache License 2.0)
+   Bundled static hinted TrueType fonts in mpv/fonts/:
+   - Roboto-Regular.ttf
+   - Roboto-Medium.ttf
+   - Roboto-Bold.ttf
+   Source: https://github.com/googlefonts/roboto-2
+   Full license text: LICENSES/LICENSE-Roboto-Apache-2.0.txt
+
+3. Reference Projects & Inspiration:
+   - thumbfast (https://github.com/po5/thumbfast) — Mozilla Public License 2.0
+     Bundled unmodified at mpv/scripts/thumbfast.lua; see LICENSE-thumbfast-MPL-2.0.txt.
+   - mpv-osc-youtube-ui (https://github.com/eatsu/mpv-osc-youtube-ui) — LGPL-2.1
+   - ModernX (https://github.com/cyl0/ModernX)
+   - uosc (https://github.com/tomasklaen/uosc) — LGPL-3.0

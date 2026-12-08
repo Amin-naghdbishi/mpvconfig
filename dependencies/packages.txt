@@ -1,0 +1,7 @@
+# Official Arch Linux packages (installed via pacman -S --needed)
+mpv
+yt-dlp
+ffmpeg
+ttf-roboto
+noto-fonts
+wl-clipboard
