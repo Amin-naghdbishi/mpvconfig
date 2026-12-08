@@ -2,6 +2,7 @@
 mpv
 yt-dlp
 ffmpeg
+zenity
 ttf-roboto
 noto-fonts
 wl-clipboard

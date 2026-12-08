@@ -1,9 +1,12 @@
 -- ui/menu.lua
 -- Modern YouTube-style Settings popover menu with translucent glass panel,
--- submenus, toggle switches, custom speed stepper, subtitle styling, and video options.
+-- external audio/subtitle loading, playback controls, video adjustments, and submenus.
 
 local utils = require "lib/utils"
 local ass_lib = require "lib/ass"
+local dialogs = require "lib/dialogs"
+local playlist_mgr = require "lib/playlist_mgr"
+local screenshot = require "lib/screenshot"
 
 local M = {
     open = false,
@@ -15,7 +18,7 @@ local M = {
     rect = nil,
     row_rects = {},
     header_rect = nil,
-    max_visible = 8,
+    max_visible = 9,
 }
 
 local function format_speed_label(spd)
@@ -45,6 +48,97 @@ local function toggle_dynaudnorm()
     end
 end
 
+local function get_external_tracks(tracks, kind)
+    local ext = {}
+    for _, tr in ipairs(tracks or {}) do
+        if tr.type == kind and tr.external then
+            table.insert(ext, tr)
+        end
+    end
+    return ext
+end
+
+local function format_ab_label(duration)
+    local a = mp.get_property_number("ab-loop-a", nil)
+    local b = mp.get_property_number("ab-loop-b", nil)
+    if a and b then
+        return utils.format_time(a, duration) .. " - " .. utils.format_time(b, duration)
+    elseif a then
+        return "A: " .. utils.format_time(a, duration)
+    end
+    return "Off"
+end
+
+local function load_external_audio(state)
+    local init_dir = playlist_mgr.get_current_dir()
+    dialogs.pick_audio_file(init_dir, state, function(path)
+        if not path then return end
+        mp.commandv("audio-add", path, "select")
+        local base = path:match("([^/]+)$") or path
+        if state.trigger_pill_toast then
+            state.trigger_pill_toast("Audio loaded: " .. base, "audio")
+        end
+    end)
+end
+
+local function unload_external_audio(state)
+    local ext = get_external_tracks(state.tracks, "audio")
+    if #ext == 0 then return end
+    local removed = false
+    for _, tr in ipairs(ext) do
+        if tr.selected then
+            mp.commandv("audio-remove", tr.id)
+            removed = true
+            break
+        end
+    end
+    if not removed then
+        mp.commandv("audio-remove", ext[#ext].id)
+    end
+    -- Select first remaining internal track if available
+    for _, tr in ipairs(state.tracks or {}) do
+        if tr.type == "audio" and not tr.external then
+            mp.set_property_number("aid", tr.id)
+            break
+        end
+    end
+    if state.trigger_pill_toast then
+        state.trigger_pill_toast("External audio unloaded", "audio")
+    end
+end
+
+local function load_external_subtitle(state)
+    local init_dir = playlist_mgr.get_current_dir()
+    dialogs.pick_subtitle_file(init_dir, state, function(path)
+        if not path then return end
+        mp.commandv("sub-add", path, "select")
+        mp.set_property_bool("sub-visibility", true)
+        local base = path:match("([^/]+)$") or path
+        if state.trigger_pill_toast then
+            state.trigger_pill_toast("Subtitle loaded: " .. base, "subtitles")
+        end
+    end)
+end
+
+local function unload_external_subtitle(state)
+    local ext = get_external_tracks(state.tracks, "sub")
+    if #ext == 0 then return end
+    local removed = false
+    for _, tr in ipairs(ext) do
+        if tr.selected then
+            mp.commandv("sub-remove", tr.id)
+            removed = true
+            break
+        end
+    end
+    if not removed then
+        mp.commandv("sub-remove", ext[#ext].id)
+    end
+    if state.trigger_pill_toast then
+        state.trigger_pill_toast("External subtitle removed", "subtitles")
+    end
+end
+
 local function build_view(view_id, state)
     local tracks = state.tracks or {}
 
@@ -62,18 +156,35 @@ local function build_view(view_id, state)
             title = nil,
             items = {
                 {
-                    icon = "norm",
-                    label = "Stable Volume",
-                    kind = "toggle",
-                    checked = norm_on,
-                    action = function() toggle_dynaudnorm() end,
+                    icon = "folder",
+                    label = "Open file...",
+                    kind = "action",
+                    value = "",
+                    close_on_run = true,
+                    action = function()
+                        dialogs.pick_video_files(true, playlist_mgr.get_current_dir(), state, function(paths)
+                            if paths then playlist_mgr.load_files(paths, false, state) end
+                        end)
+                    end,
                 },
                 {
-                    icon = "loop",
-                    label = "Loop Video",
-                    kind = "toggle",
-                    checked = loop_on,
-                    action = function() mp.commandv("cycle-values", "loop-file", "inf", "no") end,
+                    icon = "playlist",
+                    label = "Open folder...",
+                    kind = "action",
+                    value = "",
+                    close_on_run = true,
+                    action = function()
+                        dialogs.pick_folder({title = "Open Video Folder", initial_dir = playlist_mgr.get_current_dir()}, state, function(dir)
+                            if dir then playlist_mgr.load_folder(dir, false, state) end
+                        end)
+                    end,
+                },
+                {
+                    icon = "play",
+                    label = "Playback controls",
+                    kind = "submenu",
+                    value = state.paused and "Paused" or "Playing",
+                    target = "playback",
                 },
                 {
                     icon = "audio",
@@ -105,10 +216,24 @@ local function build_view(view_id, state)
                     target = "video",
                 },
                 {
+                    icon = "norm",
+                    label = "Stable Volume",
+                    kind = "toggle",
+                    checked = norm_on,
+                    action = function() toggle_dynaudnorm() end,
+                },
+                {
+                    icon = "loop",
+                    label = "Loop Video",
+                    kind = "toggle",
+                    checked = loop_on,
+                    action = function() mp.commandv("cycle-values", "loop-file", "inf", "no") end,
+                },
+                {
                     icon = "info",
                     label = "Stats for nerds",
                     kind = "action",
-                    value = "",
+                    value = "I",
                     close_on_run = true,
                     action = function() state.toggle_stats() end,
                 },
@@ -122,6 +247,108 @@ local function build_view(view_id, state)
                 },
             }
         }
+
+    elseif view_id == "playback" then
+        local loop_file = mp.get_property("loop-file") == "inf"
+        local loop_pl = mp.get_property("loop-playlist", "no") ~= "no"
+        return {
+            title = "Playback controls",
+            items = {
+                {
+                    icon = state.paused and "play" or "pause",
+                    label = state.paused and "Play" or "Pause",
+                    kind = "action",
+                    value = "Space",
+                    action = function()
+                        mp.commandv("cycle", "pause")
+                        if state.trigger_playpause_feedback then state.trigger_playpause_feedback() end
+                    end,
+                },
+                {
+                    icon = "stop",
+                    label = "Stop",
+                    kind = "action",
+                    value = "",
+                    close_on_run = true,
+                    action = function() mp.commandv("stop") end,
+                },
+                {
+                    icon = "replay",
+                    label = "Restart from beginning",
+                    kind = "action",
+                    value = "Home",
+                    action = function() mp.commandv("seek", 0, "absolute") end,
+                },
+                {
+                    icon = "pl_prev",
+                    label = "Previous video",
+                    kind = "action",
+                    value = "Shift+P",
+                    action = function() playlist_mgr.prev_video(state) end,
+                },
+                {
+                    icon = "pl_next",
+                    label = "Next video",
+                    kind = "action",
+                    value = "Shift+N",
+                    action = function() playlist_mgr.next_video(state) end,
+                },
+                {
+                    icon = "skipback",
+                    label = "Seek backward (-10s)",
+                    kind = "action",
+                    value = "J",
+                    action = function()
+                        mp.commandv("seek", -10)
+                        if state.trigger_seek_feedback then state.trigger_seek_feedback(-10) end
+                    end,
+                },
+                {
+                    icon = "skipfrwd",
+                    label = "Seek forward (+10s)",
+                    kind = "action",
+                    value = "L",
+                    action = function()
+                        mp.commandv("seek", 10)
+                        if state.trigger_seek_feedback then state.trigger_seek_feedback(10) end
+                    end,
+                },
+                {
+                    icon = "loop",
+                    label = "A-B repeat",
+                    kind = "action",
+                    value = format_ab_label(state.duration),
+                    action = function()
+                        mp.commandv("ab-loop")
+                        if state.trigger_pill_toast then
+                            state.trigger_pill_toast("A-B Loop: " .. format_ab_label(state.duration), "loop")
+                        end
+                    end,
+                },
+                {
+                    icon = "loop",
+                    label = "Loop current video",
+                    kind = "toggle",
+                    checked = loop_file,
+                    action = function() mp.commandv("cycle-values", "loop-file", "inf", "no") end,
+                },
+                {
+                    icon = "playlist",
+                    label = "Playlist repeat",
+                    kind = "toggle",
+                    checked = loop_pl,
+                    action = function() mp.commandv("cycle-values", "loop-playlist", "inf", "no") end,
+                },
+                {
+                    icon = "shuffle",
+                    label = "Playlist shuffle",
+                    kind = "toggle",
+                    checked = playlist_mgr.shuffled,
+                    action = function() playlist_mgr.toggle_shuffle(state) end,
+                },
+            }
+        }
+
     elseif view_id == "speed" then
         local speeds = {0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0}
         local cur = state.speed or 1.0
@@ -145,28 +372,45 @@ local function build_view(view_id, state)
         return {title = "Playback speed", items = items}
 
     elseif view_id == "sub" then
+        local ext_subs = get_external_tracks(tracks, "sub")
         local items = {
             {
-                label = "Subtitles enabled",
-                kind = "toggle",
-                checked = state.sub_visible,
-                action = function() mp.commandv("cycle", "sub-visibility") end,
-            },
-            {
-                label = "Subtitle style & delay",
-                kind = "submenu",
+                icon = "folder",
+                label = "Load subtitle file...",
+                kind = "action",
                 value = "",
-                target = "sub_style",
-            },
-            {
-                label = "Off",
-                kind = "radio",
-                checked = (not state.sub_visible) or (state.sid == "no" or state.sid == false),
-                action = function()
-                    mp.set_property_bool("sub-visibility", false)
-                end,
+                action = function() load_external_subtitle(state) end,
             },
         }
+        if #ext_subs > 0 then
+            table.insert(items, {
+                icon = "trash",
+                label = "Unload external subtitle",
+                kind = "action",
+                value = tostring(#ext_subs),
+                action = function() unload_external_subtitle(state) end,
+            })
+        end
+        table.insert(items, {
+            label = "Subtitles enabled",
+            kind = "toggle",
+            checked = state.sub_visible,
+            action = function() mp.commandv("cycle", "sub-visibility") end,
+        })
+        table.insert(items, {
+            label = "Subtitle style & delay",
+            kind = "submenu",
+            value = "",
+            target = "sub_style",
+        })
+        table.insert(items, {
+            label = "Off",
+            kind = "radio",
+            checked = (not state.sub_visible) or (state.sid == "no" or state.sid == false),
+            action = function()
+                mp.set_property_bool("sub-visibility", false)
+            end,
+        })
         for _, tr in ipairs(tracks) do
             if tr.type == "sub" then
                 table.insert(items, {
@@ -268,20 +512,45 @@ local function build_view(view_id, state)
 
     elseif view_id == "audio" then
         local delay = mp.get_property_number("audio-delay", 0)
+        local ext_aud = get_external_tracks(tracks, "audio")
         local items = {
             {
-                label = "Volume normalization",
-                kind = "toggle",
-                checked = has_dynaudnorm(),
-                action = function() toggle_dynaudnorm() end,
-            },
-            {
-                label = string.format("Audio delay (%.1fs)", delay),
-                kind = "stepper",
-                on_minus = function() mp.commandv("add", "audio-delay", -0.1) end,
-                on_plus = function() mp.commandv("add", "audio-delay", 0.1) end,
+                icon = "folder",
+                label = "Load external audio file...",
+                kind = "action",
+                value = "",
+                action = function() load_external_audio(state) end,
             },
         }
+        if #ext_aud > 0 then
+            table.insert(items, {
+                icon = "trash",
+                label = "Unload external audio",
+                kind = "action",
+                value = tostring(#ext_aud),
+                action = function() unload_external_audio(state) end,
+            })
+        end
+        table.insert(items, {
+            label = "Volume normalization",
+            kind = "toggle",
+            checked = has_dynaudnorm(),
+            action = function() toggle_dynaudnorm() end,
+        })
+        table.insert(items, {
+            label = string.format("Audio delay (%.1fs)", delay),
+            kind = "stepper",
+            on_minus = function() mp.commandv("add", "audio-delay", -0.1) end,
+            on_plus = function() mp.commandv("add", "audio-delay", 0.1) end,
+        })
+        if math.abs(delay) > 0.01 then
+            table.insert(items, {
+                label = "Reset audio delay",
+                kind = "action",
+                value = "0.0s",
+                action = function() mp.set_property_number("audio-delay", 0) end,
+            })
+        end
         for _, tr in ipairs(tracks) do
             if tr.type == "audio" then
                 table.insert(items, {
@@ -295,15 +564,48 @@ local function build_view(view_id, state)
         return {title = "Audio track", items = items}
 
     elseif view_id == "video" then
-        local scale_opt = mp.get_property("scale", "ewa_lanczossharp")
-        local hw_opt = mp.get_property("hwdec", "auto-safe")
-        local hw_cur = state.hwdec_current or "no"
+        local aspect = mp.get_property("video-aspect-override", "-1")
+        local aspect_label = (aspect == "-1" or aspect == "no" or aspect == "-1.000000") and "Auto" or aspect
+        local rot = mp.get_property_number("video-rotate", 0)
+        local panscan = mp.get_property_number("panscan", 0)
         local deband_on = mp.get_property_bool("deband", false)
         local deint_on = mp.get_property_bool("deinterlace", false)
 
         return {
             title = "Video & Quality",
             items = {
+                {
+                    icon = "screenshot",
+                    label = "Take screenshot",
+                    kind = "action",
+                    value = "S",
+                    close_on_run = true,
+                    action = function() screenshot.capture(state, "subtitles") end,
+                },
+                {
+                    label = "Aspect ratio",
+                    kind = "submenu",
+                    value = aspect_label,
+                    target = "video_aspect",
+                },
+                {
+                    label = "Rotation",
+                    kind = "submenu",
+                    value = tostring(utils.round(rot)) .. "°",
+                    target = "video_rotate",
+                },
+                {
+                    label = "Zoom / Crop",
+                    kind = "submenu",
+                    value = string.format("%d%%", utils.round(panscan * 100)),
+                    target = "video_crop",
+                },
+                {
+                    label = "Color adjustments",
+                    kind = "submenu",
+                    value = "",
+                    target = "video_color",
+                },
                 {
                     label = "Deinterlacing",
                     kind = "toggle",
@@ -316,6 +618,127 @@ local function build_view(view_id, state)
                     checked = deband_on,
                     action = function() mp.commandv("cycle", "deband") end,
                 },
+                {
+                    label = "Scaling & HWDEC",
+                    kind = "submenu",
+                    value = (state.hwdec_current ~= "" and state.hwdec_current ~= "no") and state.hwdec_current or "SW",
+                    target = "video_scaler",
+                },
+            }
+        }
+
+    elseif view_id == "video_aspect" then
+        local cur = mp.get_property("video-aspect-override", "-1")
+        local ratios = {
+            {label = "Auto (Original)", val = "-1"},
+            {label = "16:9 Widescreen", val = "16:9"},
+            {label = "4:3 Standard", val = "4:3"},
+            {label = "21:9 Ultrawide", val = "21:9"},
+            {label = "1:1 Square", val = "1:1"},
+        }
+        local items = {}
+        for _, r in ipairs(ratios) do
+            local active = (cur == r.val) or (r.val == "-1" and (cur == "-1.000000" or cur == "no"))
+            table.insert(items, {
+                label = r.label,
+                kind = "radio",
+                checked = active,
+                action = function() mp.set_property("video-aspect-override", r.val) end,
+            })
+        end
+        return {title = "Aspect ratio", items = items}
+
+    elseif view_id == "video_rotate" then
+        local cur = utils.round(mp.get_property_number("video-rotate", 0)) % 360
+        local items = {}
+        for _, deg in ipairs({0, 90, 180, 270}) do
+            table.insert(items, {
+                label = deg == 0 and "0° (Normal)" or (tostring(deg) .. "°"),
+                kind = "radio",
+                checked = cur == deg,
+                action = function() mp.set_property_number("video-rotate", deg) end,
+            })
+        end
+        return {title = "Rotation", items = items}
+
+    elseif view_id == "video_crop" then
+        local ps = mp.get_property_number("panscan", 0)
+        local presets = {
+            {label = "None (0%)", val = 0.0},
+            {label = "Slight Zoom (25%)", val = 0.25},
+            {label = "Cinema Fill (50%)", val = 0.50},
+            {label = "Full Fill (100%)", val = 1.0},
+        }
+        local items = {}
+        for _, p in ipairs(presets) do
+            table.insert(items, {
+                label = p.label,
+                kind = "radio",
+                checked = math.abs(ps - p.val) < 0.03,
+                action = function() mp.set_property_number("panscan", p.val) end,
+            })
+        end
+        table.insert(items, {
+            label = string.format("Custom zoom (%d%%)", utils.round(ps * 100)),
+            kind = "stepper",
+            on_minus = function() mp.set_property_number("panscan", utils.clamp(ps - 0.1, 0, 1)) end,
+            on_plus = function() mp.set_property_number("panscan", utils.clamp(ps + 0.1, 0, 1)) end,
+        })
+        return {title = "Zoom / Crop", items = items}
+
+    elseif view_id == "video_color" then
+        local br = mp.get_property_number("brightness", 0)
+        local ct = mp.get_property_number("contrast", 0)
+        local sat = mp.get_property_number("saturation", 0)
+        local gm = mp.get_property_number("gamma", 0)
+        return {
+            title = "Color adjustments",
+            items = {
+                {
+                    label = string.format("Brightness (%d)", utils.round(br)),
+                    kind = "stepper",
+                    on_minus = function() mp.set_property_number("brightness", utils.clamp(br - 5, -100, 100)) end,
+                    on_plus = function() mp.set_property_number("brightness", utils.clamp(br + 5, -100, 100)) end,
+                },
+                {
+                    label = string.format("Contrast (%d)", utils.round(ct)),
+                    kind = "stepper",
+                    on_minus = function() mp.set_property_number("contrast", utils.clamp(ct - 5, -100, 100)) end,
+                    on_plus = function() mp.set_property_number("contrast", utils.clamp(ct + 5, -100, 100)) end,
+                },
+                {
+                    label = string.format("Saturation (%d)", utils.round(sat)),
+                    kind = "stepper",
+                    on_minus = function() mp.set_property_number("saturation", utils.clamp(sat - 5, -100, 100)) end,
+                    on_plus = function() mp.set_property_number("saturation", utils.clamp(sat + 5, -100, 100)) end,
+                },
+                {
+                    label = string.format("Gamma (%d)", utils.round(gm)),
+                    kind = "stepper",
+                    on_minus = function() mp.set_property_number("gamma", utils.clamp(gm - 5, -100, 100)) end,
+                    on_plus = function() mp.set_property_number("gamma", utils.clamp(gm + 5, -100, 100)) end,
+                },
+                {
+                    label = "Reset color adjustments",
+                    kind = "action",
+                    value = "Default",
+                    action = function()
+                        mp.set_property_number("brightness", 0)
+                        mp.set_property_number("contrast", 0)
+                        mp.set_property_number("saturation", 0)
+                        mp.set_property_number("gamma", 0)
+                    end,
+                },
+            }
+        }
+
+    elseif view_id == "video_scaler" then
+        local scale_opt = mp.get_property("scale", "ewa_lanczossharp")
+        local hw_opt = mp.get_property("hwdec", "auto-safe")
+        local hw_cur = state.hwdec_current or "no"
+        return {
+            title = "Scaling & HWDEC",
+            items = {
                 {
                     label = "Scaler: EWA Lanczos Sharp",
                     kind = "radio",
@@ -545,7 +968,7 @@ function M.render(ass, state, bar_top_y)
     local view = build_view(view_id, state)
     local items = view.items
 
-    local menu_w = utils.round(math.min(344 * scale, state.display_w - 28 * scale))
+    local menu_w = utils.round(math.min(352 * scale, state.display_w - 28 * scale))
     local row_h = utils.round(44 * scale)
     local header_h = view.title and utils.round(48 * scale) or 0
     local pad_y = utils.round(8 * scale)
@@ -565,7 +988,6 @@ function M.render(ass, state, bar_top_y)
     M.row_rects = {}
     M.header_rect = nil
 
-    -- Outer YouTube-like translucent popover container (matching Screenshots 2 & 3)
     ass_lib.pill(ass, x1, y1, x2, y2, {
         color = "161616",
         opacity = 0.76 * op,
@@ -581,7 +1003,6 @@ function M.render(ass, state, bar_top_y)
     local val_fs = math.max(12.5, utils.round(14 * scale))
     local pad_x = utils.round(16 * scale)
 
-    -- Submenu Header (< Title) + divider
     if view.title then
         M.header_rect = {x1 = x1, y1 = cy, x2 = x2, y2 = cy + header_h}
         ass_lib.icon(ass, x1 + pad_x + utils.round(8 * scale), cy + header_h / 2, utils.round(20 * scale), "chevron_left", {
@@ -600,7 +1021,6 @@ function M.render(ass, state, bar_top_y)
         cy = cy + header_h
     end
 
-    -- Visible rows
     for slot = 1, visible_count do
         local idx = M.scroll_idx + slot
         local item = items[idx]

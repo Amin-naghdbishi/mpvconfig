@@ -222,6 +222,9 @@ REQUIRED_INSTALLED=(
     "${MPV_CONFIG_DIR}/scripts/youtube_player/lib/icons.lua"
     "${MPV_CONFIG_DIR}/scripts/youtube_player/lib/ass.lua"
     "${MPV_CONFIG_DIR}/scripts/youtube_player/lib/thumbs.lua"
+    "${MPV_CONFIG_DIR}/scripts/youtube_player/lib/dialogs.lua"
+    "${MPV_CONFIG_DIR}/scripts/youtube_player/lib/playlist_mgr.lua"
+    "${MPV_CONFIG_DIR}/scripts/youtube_player/lib/screenshot.lua"
     "${MPV_CONFIG_DIR}/scripts/youtube_player/ui/timeline.lua"
     "${MPV_CONFIG_DIR}/scripts/youtube_player/ui/controls.lua"
     "${MPV_CONFIG_DIR}/scripts/youtube_player/ui/menu.lua"
@@ -257,7 +260,18 @@ else
     warn "yt-dlp not found — web URL playback will be unavailable."
 fi
 
-mkdir -p "${HOME}/Pictures/mpv-screenshots"
+if command -v zenity >/dev/null 2>&1; then
+    ok "zenity detected: native Wayland file dialogs enabled."
+elif command -v kdialog >/dev/null 2>&1; then
+    ok "kdialog detected: native file dialogs enabled."
+else
+    warn "zenity not found — install 'zenity' for native file/folder pickers."
+fi
+
+if [[ -d "/home/stitch" ]]; then
+    mkdir -p "/home/stitch/Pictures/Screenshots" 2>/dev/null || true
+fi
+mkdir -p "${HOME}/Pictures/Screenshots" 2>/dev/null || true
 
 printf "\n${C_GREEN}${C_BOLD}Installation complete!${C_RESET}\n"
 printf "Configuration installed to: %s\n" "${MPV_CONFIG_DIR}"

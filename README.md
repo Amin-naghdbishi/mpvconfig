@@ -1,6 +1,6 @@
 # Ultimate YouTube-Inspired MPV Player
 
-A complete, modular MPV configuration and custom Lua UI crafted to recreate the modern frosted-pill YouTube video player experience on **Arch Linux + Wayland (niri) + NVIDIA RTX 2050 Laptop GPU**.
+A complete, modular MPV configuration and custom Lua UI crafted to recreate the modern frosted-pill YouTube video player experience while providing full desktop media player capabilities on **Arch Linux + Wayland (niri) + NVIDIA RTX 2050 Laptop GPU**.
 
 ---
 
@@ -10,37 +10,35 @@ A complete, modular MPV configuration and custom Lua UI crafted to recreate the 
   - Subtle translucent glass pills (`50%` resting, `68%` hovered) and translucent dark popovers (`76%–78%` opacity) with crisp 1px inner borders and smooth top/bottom gradient scrims.
   - Bundled **Roboto** (`Regular`, `Medium`, `Bold`) static hinted TTF fonts inside `mpv/fonts/` — zero external font downloads required.
   - Embedded 24x24 vector SVG-to-ASS icons (razor-sharp at any DPI).
-  - Smooth fade, hover-growth, gear-rotation, and slide transitions that automatically pause the tick timer when hidden (0% idle CPU overhead).
 
 - **YouTube-Grade Timeline & Real Video Thumbnail Previews**
-  - Red progress bar (`#FF0033`) with expanding track on hover, buffered/seekable range indicator (`demuxer-cache-state`), chapter dividers, and responsive scrubber handle.
-  - Smooth 60fps click-to-seek and drag-to-seek across the entire timeline bar with live zero-lag scrubber tracking.
-  - **Real frame-by-frame thumbnail previews** powered by [`thumbfast`](https://github.com/po5/thumbfast):
-    - Generates actual frames on-the-fly for hovered timestamps.
-    - Applies smooth anti-aliased rounded corners via LuaJIT FFI premultiplied alpha masking.
-    - Maintains an in-session `/tmp` (`tmpfs`) LRU cache (default 64 frames) so scrubbing back and forth is instant without re-decoding.
-    - Clamps thumbnail, timestamp pill, and chapter title cleanly inside screen edges.
+  - Red progress bar (`#FF0033`) with expanding track on hover, buffered/seekable range indicator (`demuxer-cache-state`), chapter dividers, and smooth 60fps click/drag seeking across the entire bar.
+  - **Real frame-by-frame thumbnail previews** powered by [`thumbfast`](https://github.com/po5/thumbfast), with LuaJIT FFI anti-aliased rounded corners and an in-session `/tmp` (`tmpfs`) LRU cache.
 
-- **Full Player Controls & Strict Zone-Based Input Routing**
-  - Left cluster: Play/Pause/Replay circle, Previous/Next media pill, hover-expanding Volume slider pill + Mute, clickable Time pill (toggle remaining time), and dynamic Current Chapter pill.
-  - Center pill: Quick drawer toggle (`^`) for Playlist & Chapters.
-  - Right pill: Screenshot, Picture-in-Picture, Playlist/Chapters, Subtitles (`CC` with red active indicator), Settings (`⚙` with `HD`/`4K` badge), and Fullscreen.
-  - Strict Z-ordered hit-testing: Modals → Settings Menu → Control Buttons/Sliders → Timeline → Empty Canvas (with VO window-drag prevention on interactive UI elements so drags and clicks never collide).
+- **Desktop Folder Auto-Playlist & Natural Sorting**
+  - Opening any local video automatically discovers supported video files in the same folder (ignoring images, audio files, and documents) and sorts them naturally (`Video 1`, `Video 2`, `Video 10`).
+  - **Smart Previous / Next**: Clicking **Next** advances through the folder playlist; clicking **Previous** restarts the current video when > 5s into playback (press again within 1.5s to jump to the previous video).
+  - **Full Playlist Drawer (`P` / `^`)**: View all discovered/queued videos, click any item to play immediately, reorder items (`↑`/`↓`), remove items (`×`), clear queue, toggle Shuffle & Playlist Repeat, add files or folders via native file dialogs, and save/restore a temporary session playlist.
 
-- **YouTube-Style Settings Popover**
-  - **Main Menu**: Quick toggles (*Stable Volume / Normalization*, *Loop Video*) + submenus (*Audio track*, *Subtitles/CC*, *Playback speed*, *Video & Quality*) + *Stats for nerds* & *Keyboard shortcuts*.
-  - **Playback Speed**: `0.25x` to `2x` presets plus `±0.05x` custom stepper.
-  - **Subtitles**: Track selection, on/off toggle, font size, font family (`Roboto`, `Noto Sans`, `sans-serif`, `monospace`), color (`White`, `Yellow`, `Cyan`, `Green`), vertical position, and `±0.1s` sync delay.
-  - **Audio**: Track selection, dynamic volume normalization (`dynaudnorm`), and `±0.1s` audio sync delay.
-  - **Video**: Live Deinterlacing toggle, Debanding toggle, Scaling profile selector (`EWA Lanczos Sharp`, `Spline36`, `Bilinear`), and Hardware Decoding mode (`Auto-Safe NVDEC` vs `Software`).
+- **External Audio & External Subtitle Loading**
+  - **Load external audio file...** (`Alt+A` or **Settings → Audio track**): Opens a Wayland-native file picker (`zenity`) for `.mp3`, `.flac`, `.wav`, `.aac`, `.m4a`, `.ogg`, `.opus`, etc., loads it as an audio track on the current video, switches seamlessly between original and external audio, adjusts `±0.1s` delay, and lets you unload external audio tracks.
+  - **Load subtitle file...** (`Alt+S` or **Settings → Subtitles/CC**): Opens a native file picker for `.srt`, `.ass`, `.ssa`, `.vtt`, `.sub`, etc., pairs with automatic matching sidecar detection (`sub-auto=fuzzy`), and preserves all font/size/color/position/delay controls.
+
+- **Dedicated Screenshots (`/home/stitch/Pictures/Screenshots`)**
+  - Click the Screenshot button (or press `S` / `Shift+S` for raw video frame) to save collision-free PNG frames named `<VideoName>_<Timestamp>.png` directly to `/home/stitch/Pictures/Screenshots` (auto-created if missing, with explicit error feedback if unavailable).
+
+- **Complete Desktop Player Control Menu (`G` / Right-Click)**
+  - **Open file...** / **Open folder...** (`Ctrl+O` / `Shift+O`)
+  - **Playback controls**: Play/Pause, Stop, Restart, Prev/Next, Seek ±10s, A-B Repeat, Loop Video, Playlist Repeat, Shuffle, and Playback Speed (`0.25x–2x` + custom `±0.05x`).
+  - **Audio**: External audio loading/unloading, track switcher, Stable Volume (`dynaudnorm`), `±0.1s` delay & reset.
+  - **Subtitles**: External subtitle loading/unloading, track switcher, enable/disable, style & sync delay.
+  - **Video & Quality**: Screenshot, Aspect Ratio (`Auto`, `16:9`, `4:3`, `21:9`, `1:1`), Rotation (`0°`, `90°`, `180°`, `270°`), Zoom/Crop (`panscan`), Color Adjustments (Brightness, Contrast, Saturation, Gamma), Deinterlacing, Debanding, Scaler & HWDEC.
 
 ---
 
 ## Bundled Typography
 
-YouTube's HTML5 player interface uses **Roboto** (`"YouTube Noto", Roboto, Arial, Helvetica, sans-serif`) for timecodes, menus, quality labels, and captions, paired with proprietary *YouTube Sans* for display titles. Among open-source candidates (*Roboto*, *Inter*, *Open Sans*, *Noto Sans*), **Roboto** provides the closest glyph geometry, compact tabular-like proportions, and crisp legibility at OSD scale.
-
-Static hinted `Roboto-Regular.ttf`, `Roboto-Medium.ttf`, and `Roboto-Bold.ttf` (Apache License 2.0, [`googlefonts/roboto-2`](https://github.com/googlefonts/roboto-2)) are bundled directly in `mpv/fonts/` and installed to `~/.config/mpv/fonts/`, so MPV loads them out of the box.
+YouTube's HTML5 player interface uses **Roboto** (`"YouTube Noto", Roboto, Arial, Helvetica, sans-serif`) for timecodes, menus, quality labels, and captions. Static hinted `Roboto-Regular.ttf`, `Roboto-Medium.ttf`, and `Roboto-Bold.ttf` (Apache License 2.0, [`googlefonts/roboto-2`](https://github.com/googlefonts/roboto-2)) are bundled directly in `mpv/fonts/` and installed to `~/.config/mpv/fonts/`, so MPV loads them automatically.
 
 ---
 
@@ -53,6 +51,7 @@ Defined in [`dependencies/packages.txt`](dependencies/packages.txt):
 | `mpv` | Media player (Arch `extra`, includes LuaJIT & libass) |
 | `yt-dlp` | Streaming YouTube & web video URLs |
 | `ffmpeg` | Media utilities & filter support |
+| `zenity` | Wayland-native GTK4 file & folder picker dialogs (`kdialog` also supported as fallback) |
 | `ttf-roboto` | System-wide Roboto font registration |
 | `noto-fonts` | Fallback Unicode / CJK glyph coverage |
 | `wl-clipboard` | Wayland clipboard support |
@@ -61,7 +60,7 @@ Defined in [`dependencies/packages.txt`](dependencies/packages.txt):
 
 ## Installation
 
-1. Download `mpvconf-archlinux.zip` from the GitHub Releases page (or clone this repository) and extract it:
+1. Download `mpvconf-archlinux.zip` from the GitHub Releases page and extract it:
    ```sh
    unzip mpvconf-archlinux.zip
    cd mpvconf
@@ -75,20 +74,7 @@ Defined in [`dependencies/packages.txt`](dependencies/packages.txt):
    - `./install.sh --skip-deps` — install configs, fonts, and scripts only without calling `pacman`.
    - `./install.sh -y` — pass `--noconfirm` to `pacman`.
 
-What `install.sh` does:
-- Verifies Arch Linux and installs missing packages from official repositories via `pacman -S --needed`.
-- Backs up any existing configuration in `~/.config/mpv/` to `~/.config/mpv.backup.<timestamp>/`.
-- Installs configuration files, bundled Roboto fonts, `thumbfast.lua`, and `youtube_player/` into `~/.config/mpv/` without overwriting unrelated user scripts.
-- Records installed paths in `~/.config/mpv/.youtube-mpv-manifest` for safe uninstallation.
-
----
-
-## Uninstallation
-
-```sh
-./uninstall.sh
-```
-`uninstall.sh` removes only files recorded in `~/.config/mpv/.youtube-mpv-manifest`, preserves all unrelated user scripts/configs, and offers to restore your pre-installation backup.
+`install.sh` backs up any existing `~/.config/mpv/` configuration to `~/.config/mpv.backup.<timestamp>/`, preserves unrelated user scripts, and writes `~/.config/mpv/.youtube-mpv-manifest` for safe uninstallation via `./uninstall.sh`.
 
 ---
 
@@ -108,25 +94,29 @@ What `install.sh` does:
 | `M` | Mute / Unmute |
 | `<` / `>` / `BS` | Playback speed `-0.25x` / `+0.25x` / Reset `1x` |
 | `C` / `V` | Toggle Subtitles / Cycle Subtitle track |
+| `Alt+S` / `Alt+A` | Load External Subtitle / Load External Audio |
 | `Z` / `X` | Subtitle delay `-0.1s` / `+0.1s` |
 | `A` | Cycle Audio track |
 | `Ctrl+-` / `Ctrl+=` | Audio delay `-0.1s` / `+0.1s` |
+| `Ctrl+O` / `Shift+O` | Open Video File(s) / Open Video Folder |
 | `G` / Right-Click | Toggle Settings menu |
 | `P` / `H` | Toggle Playlist / Chapters drawer |
-| `Shift+N` / `Shift+P` | Next / Previous playlist item |
+| `Shift+N` / `Shift+P` | Next / Previous (or Restart) Video |
 | `Shift+I` | Toggle Picture-in-Picture |
-| `S` / `Shift+S` | Screenshot (with subtitles / raw frame) |
+| `S` / `Shift+S` | Save Screenshot (with subs / raw frame) to `/home/stitch/Pictures/Screenshots` |
 | `I` | Toggle Stats for nerds |
 | `?` / `F1` | Toggle Keyboard Shortcuts overlay |
-| `D` / `B` / `Shift+L` | Toggle Deinterlace / Deband / Loop |
+| `D` / `B` / `Shift+L` / `Alt+L` | Toggle Deinterlace / Deband / Loop / A-B Loop |
 
 ---
 
-## Wayland, niri, and NVIDIA RTX 2050 Notes
+## Customization
 
-- **Renderer & Hardware Decode**: `mpv.conf` uses `vo=gpu-next`, `gpu-context=auto`, `hwdec=auto-safe`, and `hwdec-codecs=all` so NVIDIA NVDEC accelerates H.264, HEVC, VP9, and AV1 on the RTX 2050 Laptop GPU under Wayland.
-  - If you encounter driver-specific Vulkan issues on Wayland, switch `gpu-context=wayland` in `~/.config/mpv/mpv.conf` (EGL/OpenGL) or toggle `HWDEC` in **Settings → Video & Quality**.
-- **niri Compositor & Picture-in-Picture**: Wayland prevents client windows from arbitrarily repositioning themselves. `Shift+I` sets `ontop=yes`, `border=no`, and `window-scale=0.35`. Combine with niri's floating toggle (`Mod+V`) to float and position the PiP window anywhere. See [`assets/other/niri-window-rules.kdl`](assets/other/niri-window-rules.kdl).
+- **Screenshot directory & Playlist behavior**: Edit `~/.config/mpv/script-opts/youtube_player.conf`:
+  - `screenshot_dir=/home/stitch/Pictures/Screenshots`
+  - `auto_load_folder=yes`
+  - `prev_restart_threshold=5`
+- **Wayland / niri / NVIDIA RTX 2050**: `mpv.conf` uses `vo=gpu-next`, `gpu-context=auto`, `hwdec=auto-safe`, and `hwdec-codecs=all`. See [`assets/other/niri-window-rules.kdl`](assets/other/niri-window-rules.kdl) for optional floating PiP rules.
 
 ---
 

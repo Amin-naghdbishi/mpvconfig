@@ -12,6 +12,9 @@ local mp_opt = require "mp.options"
 local utils = require "lib/utils"
 local ass_lib = require "lib/ass"
 local thumbs = require "lib/thumbs"
+local dialogs = require "lib/dialogs"
+local playlist_mgr = require "lib/playlist_mgr"
+local screenshot = require "lib/screenshot"
 local timeline = require "ui/timeline"
 local controls = require "ui/controls"
 local menu = require "ui/menu"
@@ -41,6 +44,9 @@ local opts = {
     thumb_cache_size = 64,
     pip_window_scale = 0.35,
     idle_screen = true,
+    auto_load_folder = true,
+    prev_restart_threshold = 5,
+    screenshot_dir = "/home/stitch/Pictures/Screenshots",
 }
 
 local state = {
@@ -449,6 +455,9 @@ mp.observe_property("time-pos", "number", function(_, v)
 end)
 mp.observe_property("duration", "number", function(_, v)
     state.duration = v or 0
+    if v and v > 0 then
+        playlist_mgr.record_duration(mp.get_property("path"), v)
+    end
     wake_ui()
 end)
 mp.observe_property("pause", "bool", function(_, v)
@@ -742,6 +751,38 @@ mp.register_script_message("toggle-chapters", function() state.toggle_panel("cha
 mp.register_script_message("toggle-stats", function() state.toggle_stats() end)
 mp.register_script_message("toggle-shortcuts", function() state.toggle_shortcuts() end)
 mp.register_script_message("toggle-pip", function() state.toggle_pip() end)
+mp.register_script_message("playlist-next-smart", function() playlist_mgr.next_video(state) end)
+mp.register_script_message("playlist-prev-smart", function() playlist_mgr.prev_video(state) end)
+mp.register_script_message("take-screenshot", function(mode) screenshot.capture(state, mode or "subtitles") end)
+mp.register_script_message("open-file", function()
+    dialogs.pick_video_files(true, playlist_mgr.get_current_dir(), state, function(paths)
+        if paths then playlist_mgr.load_files(paths, false, state) end
+    end)
+end)
+mp.register_script_message("open-folder", function()
+    dialogs.pick_folder({title = "Open Video Folder", initial_dir = playlist_mgr.get_current_dir()}, state, function(dir)
+        if dir then playlist_mgr.load_folder(dir, false, state) end
+    end)
+end)
+mp.register_script_message("load-external-audio", function()
+    dialogs.pick_audio_file(playlist_mgr.get_current_dir(), state, function(path)
+        if not path then return end
+        mp.commandv("audio-add", path, "select")
+        local base = path:match("([^/]+)$") or path
+        feedback.trigger_toast("Audio loaded: " .. base, "audio")
+        wake_ui()
+    end)
+end)
+mp.register_script_message("load-external-subtitle", function()
+    dialogs.pick_subtitle_file(playlist_mgr.get_current_dir(), state, function(path)
+        if not path then return end
+        mp.commandv("sub-add", path, "select")
+        mp.set_property_bool("sub-visibility", true)
+        local base = path:match("([^/]+)$") or path
+        feedback.trigger_toast("Subtitle loaded: " .. base, "subtitles")
+        wake_ui()
+    end)
+end)
 
 mp.register_script_message("flash-playpause", function()
     feedback.trigger_playpause(not state.paused)
@@ -789,6 +830,7 @@ end)
 -- === Lifecycle Events ===
 mp.register_event("file-loaded", function()
     state.idle = mp.get_property_bool("idle-active", false)
+    playlist_mgr.autoload_folder(state)
     thumbs.on_file_change()
     bump_activity()
 end)

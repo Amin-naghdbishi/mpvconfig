@@ -4,6 +4,8 @@
 
 local utils = require "lib/utils"
 local ass_lib = require "lib/ass"
+local playlist_mgr = require "lib/playlist_mgr"
+local screenshot = require "lib/screenshot"
 
 local M = {
     buttons = {},         -- interactive clickable regions rebuilt per layout
@@ -64,11 +66,11 @@ function M.update_layout(state)
         local prev_r = {x1 = x, y1 = y1, x2 = x + half, y2 = y2, cx = x + half / 2, cy = cy}
         local next_r = {x1 = x + half, y1 = y1, x2 = x + nav_w, y2 = y2, cx = x + half + half / 2, cy = cy}
         M.nav_pill_rect = {x1 = x, y1 = y1, x2 = x + nav_w, y2 = y2}
-        add_btn("pl_prev", prev_r, "Previous (Shift+P)", function()
-            mp.commandv("playlist-prev", "weak")
+        add_btn("pl_prev", prev_r, "Previous / Restart (Shift+P)", function()
+            playlist_mgr.prev_video(state)
         end, {is_pill_item = true})
-        add_btn("pl_next", next_r, "Next (Shift+N)", function()
-            mp.commandv("playlist-next", "weak")
+        add_btn("pl_next", next_r, "Next Video (Shift+N)", function()
+            playlist_mgr.next_video(state)
         end, {is_pill_item = true})
         x = x + nav_w + gap
     else
@@ -136,8 +138,7 @@ function M.update_layout(state)
     -- === Right Action Pill ===
     local right_items = {
         {id = "screenshot", icon = "screenshot", tip = "Screenshot (S)", action = function()
-            mp.commandv("async", "screenshot")
-            if state.trigger_pill_toast then state.trigger_pill_toast("Screenshot saved") end
+            screenshot.capture(state, "subtitles")
         end},
         {id = "pip", icon = "pip", tip = "Picture-in-Picture (Shift+I)", action = function()
             state.toggle_pip()
