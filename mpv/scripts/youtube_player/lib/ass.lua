@@ -87,6 +87,8 @@ function M.rect(ass, x1, y1, x2, y2, opts)
     )
     if border > 0 then
         tags = tags .. string.format("\\3c&H%s&\\3a&H%s&", border_color, border_alpha)
+    else
+        tags = tags .. "\\3a&HFF&"
     end
     if clip ~= "" then
         tags = tags .. clip
@@ -131,26 +133,34 @@ function M.pill(ass, x1, y1, x2, y2, opts)
     })
 end
 
--- Multi-band smooth vertical gradient scrim (top or bottom).
-function M.gradient_scrim(ass, x1, y1, x2, y2, direction, max_opacity, steps)
-    steps = steps or 10
-    max_opacity = max_opacity or 0.65
-    local h = y2 - y1
-    if h <= 0 or max_opacity <= 0 then return end
-    local band_h = h / steps
-    for i = 0, steps - 1 do
-        local t = (i + 0.5) / steps
-        if direction == "top" then
-            t = 1 - t
-        end
-        local alpha_frac = (t * t) * max_opacity
-        local by1 = y1 + i * band_h
-        local by2 = (i == steps - 1) and y2 or (by1 + band_h + 0.6)
-        M.rect(ass, x1, by1, x2, by2, {
-            color = "080808",
-            opacity = alpha_frac,
-        })
+-- Single-rect Gaussian-blurred vertical gradient scrim (top or bottom).
+-- Extending past left/right/outer viewport edges avoids any multi-band overlap
+-- seams or horizontal lines across any window size or aspect ratio.
+function M.gradient_scrim(ass, x1, y1, x2, y2, direction, max_opacity)
+    local span = y2 - y1
+    if span <= 0 or not max_opacity or max_opacity <= 0 then return end
+
+    local pad_x = math.max(240, span * 2.2)
+    local pad_y = math.max(200, span * 2.2)
+    local blur = utils.clamp(span * 0.72, 28, 100)
+
+    local rx1 = x1 - pad_x
+    local rx2 = x2 + pad_x
+    local ry1, ry2
+    if direction == "top" then
+        ry1 = y1 - pad_y
+        ry2 = y1 + span * 0.24
+    else
+        ry1 = y2 - span * 0.34
+        ry2 = y2 + pad_y
     end
+
+    M.rect(ass, rx1, ry1, rx2, ry2, {
+        color = "000000",
+        opacity = utils.clamp(max_opacity, 0, 1),
+        border = 0,
+        blur = blur,
+    })
 end
 
 function M.text(ass, x, y, align, value, opts)

@@ -332,11 +332,11 @@ function M.render(ass, state, opacity)
     local w, h = state.display_w, state.display_h
     local accent = state.opts.accent_color or "FF0033"
 
-    -- Top & Bottom subtle gradients
+    -- Top & Bottom seamless gradients
     if state.opts.show_title then
-        ass_lib.gradient_scrim(ass, 0, 0, w, utils.round(108 * scale), "top", 0.50 * opacity, 8)
+        ass_lib.gradient_scrim(ass, 0, 0, w, utils.round(108 * scale), "top", 0.44 * opacity)
     end
-    ass_lib.gradient_scrim(ass, 0, h - utils.round(154 * scale), w, h, "bottom", 0.68 * opacity, 10)
+    ass_lib.gradient_scrim(ass, 0, h - utils.round(154 * scale), w, h, "bottom", 0.58 * opacity)
 
     -- Top-left Video Title (matching Screenshots 1-3)
     if state.opts.show_title and state.title and state.title ~= "" then
