@@ -1,8 +1,17 @@
-# Official Arch Linux packages (installed via pacman -S --needed)
-mpv
-yt-dlp
-ffmpeg
-zenity
-ttf-roboto
-noto-fonts
-wl-clipboard
+# Cross-Distribution Package Mappings
+
+# Arch Linux / Manjaro / EndeavourOS (pacman)
+# Required: mpv ffmpeg
+# Recommended: yt-dlp zenity ttf-roboto noto-fonts wl-clipboard
+
+# Debian / Ubuntu / Linux Mint (apt)
+# Required: mpv ffmpeg
+# Recommended: yt-dlp zenity fonts-roboto fonts-noto-core wl-clipboard
+
+# Fedora (dnf; enable RPM Fusion Free if mpv/ffmpeg are missing)
+# Required: mpv ffmpeg (or ffmpeg-free)
+# Recommended: yt-dlp zenity google-roboto-fonts google-noto-sans-fonts wl-clipboard
+
+# openSUSE Tumbleweed / Leap (zypper)
+# Required: mpv ffmpeg (or ffmpeg-7 / ffmpeg-4)
+# Recommended: yt-dlp zenity google-roboto-fonts google-noto-fonts wl-clipboard

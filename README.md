@@ -1,6 +1,6 @@
 # Ultimate YouTube-Inspired MPV Player
 
-A complete, modular MPV configuration and custom Lua UI crafted to recreate the modern frosted-pill YouTube video player experience while providing full desktop media player capabilities on **Arch Linux + Wayland (niri) + NVIDIA RTX 2050 Laptop GPU**.
+A complete, modular MPV configuration and custom Lua UI crafted to recreate the modern frosted-pill YouTube video player experience while providing full desktop media player capabilities across **Linux distributions (Arch, Manjaro, Debian, Ubuntu, Linux Mint, Fedora, openSUSE)** on Wayland and X11.
 
 ---
 
@@ -42,39 +42,41 @@ YouTube's HTML5 player interface uses **Roboto** (`"YouTube Noto", Roboto, Arial
 
 ---
 
-## Dependencies (Arch Linux)
+## Supported Linux Distributions & Dependencies
 
-Defined in [`dependencies/packages.txt`](dependencies/packages.txt):
+Defined in [`dependencies/packages.txt`](dependencies/packages.txt). `install.sh` inspects `/etc/os-release` (`ID`, `ID_LIKE`, `VERSION_ID`) and maps dependencies automatically:
 
-| Package | Purpose |
-| --- | --- |
-| `mpv` | Media player (Arch `extra`, includes LuaJIT & libass) |
-| `yt-dlp` | Streaming YouTube & web video URLs |
-| `ffmpeg` | Media utilities & filter support |
-| `zenity` | Wayland-native GTK4 file & folder picker dialogs (`kdialog` also supported as fallback) |
-| `ttf-roboto` | System-wide Roboto font registration |
-| `noto-fonts` | Fallback Unicode / CJK glyph coverage |
-| `wl-clipboard` | Wayland clipboard support |
+| Distribution Family | Package Manager | Required Packages | Recommended / Optional Packages |
+| --- | --- | --- | --- |
+| **Arch Linux / Manjaro / EndeavourOS** | `pacman` | `mpv`, `ffmpeg` | `yt-dlp`, `zenity`, `ttf-roboto`, `noto-fonts`, `wl-clipboard` |
+| **Debian / Ubuntu / Linux Mint** | `apt` | `mpv`, `ffmpeg` | `yt-dlp`, `zenity`, `fonts-roboto`, `fonts-noto-core`, `wl-clipboard` |
+| **Fedora** *(RPM Fusion Free for `mpv`/`ffmpeg`)* | `dnf` | `mpv`, `ffmpeg` *(or `ffmpeg-free`)* | `yt-dlp`, `zenity`, `google-roboto-fonts`, `google-noto-sans-fonts`, `wl-clipboard` |
+| **openSUSE Tumbleweed / Leap** | `zypper` | `mpv`, `ffmpeg` *(or `ffmpeg-7`)* | `yt-dlp`, `zenity`, `google-roboto-fonts`, `google-noto-fonts`, `wl-clipboard` |
+
+> **Desktop-independent dialogs**: Native file/folder pickers support `zenity` (default installed if none present), `kdialog`, and `yad` across GNOME, KDE, niri, Sway, Hyprland, XFCE, and Cinnamon.
 
 ---
 
 ## Installation
 
-1. Download `mpvconf-archlinux.zip` from the GitHub Releases page and extract it:
+1. Download `mpvconf-linux.zip` from the GitHub Releases page and extract it:
    ```sh
-   unzip mpvconf-archlinux.zip
+   unzip mpvconf-linux.zip
    cd mpvconf
    ```
-2. Run the installer:
+2. Run the cross-distribution installer:
    ```sh
-   chmod +x install.sh uninstall.sh
+   chmod +x install.sh
    ./install.sh
    ```
    Options:
-   - `./install.sh --skip-deps` — install configs, fonts, and scripts only without calling `pacman`.
-   - `./install.sh -y` — pass `--noconfirm` to `pacman`.
+   - `./install.sh --skip-deps` — install configs, bundled fonts, and scripts only without invoking the system package manager.
+   - `./install.sh -y` — auto-confirm package manager prompts.
 
-`install.sh` backs up any existing `~/.config/mpv/` configuration to `~/.config/mpv.backup.<timestamp>/`, preserves unrelated user scripts, and writes `~/.config/mpv/.youtube-mpv-manifest` for safe uninstallation via `./uninstall.sh`.
+What `install.sh` does:
+- Detects your Linux distribution via `/etc/os-release`, checks already-installed packages, and installs only missing dependencies.
+- Verifies that the installed `mpv` build has Lua scripting enabled and checks `mpv --vo=help` (automatically switching the installed copy to `vo=gpu` on older distro builds that lack `gpu-next`).
+- Backs up any existing `~/.config/mpv/` configuration to `~/.config/mpv.backup.<timestamp>/`, preserves unrelated user scripts, and writes `~/.config/mpv/.youtube-mpv-manifest` for safe uninstallation via `./uninstall.sh`.
 
 ---
 

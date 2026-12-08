@@ -24,7 +24,7 @@ local function split_lines(str)
 end
 
 local function detect_backend()
-    for _, bin in ipairs({"zenity", "kdialog"}) do
+    for _, bin in ipairs({"zenity", "kdialog", "yad"}) do
         local res = mp.command_native({
             name = "subprocess",
             playback_only = false,
@@ -91,8 +91,8 @@ function M.pick_files(opts, state, cb)
     local start_dir = ensure_trailing_slash(opts.initial_dir)
     local args
 
-    if backend == "zenity" then
-        args = {"zenity", "--file-selection", "--title=" .. title}
+    if backend == "zenity" or backend == "yad" then
+        args = {backend, "--file-selection", "--title=" .. title}
         if multiple then
             table.insert(args, "--multiple")
             table.insert(args, "--separator=\n")
@@ -132,8 +132,8 @@ function M.pick_folder(opts, state, cb)
     local start_dir = ensure_trailing_slash(opts.initial_dir)
     local args
 
-    if backend == "zenity" then
-        args = {"zenity", "--file-selection", "--directory", "--title=" .. title}
+    if backend == "zenity" or backend == "yad" then
+        args = {backend, "--file-selection", "--directory", "--title=" .. title}
         if start_dir then
             table.insert(args, "--filename=" .. start_dir)
         end
